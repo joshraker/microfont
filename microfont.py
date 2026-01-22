@@ -1,4 +1,4 @@
-import struct, framebuf, math
+import struct, framebuf
 
 # This is a lookup table for fasth computation of sin() and cos() functions
 # of degrees from 0 to 360. At postion "A" the table stores sin(A)*64+64,
@@ -8,6 +8,7 @@ FAST_SIN_TABLE = b'@ABCDEFGHJKLMNOPQRSTUVWYZ[\\]^__`abcdefghiijklmnnopqqrsstuuvv
 
 COLORMODE_MONO_HLSB = const(0)
 COLORMODE_RGB_565 = const(1)
+HEADER_LENGTH = const(12)
 
 def fast_sin(angle):
     angle = int(angle) % 360
@@ -21,8 +22,8 @@ def fast_cos(angle): return fast_sin(angle+90)
 class MicroFont:
     def __init__(self,filename,cache_index = False, cache_chars = False):
         stream = open(filename,"rb")
-        header_data = stream.read(12)
-        if len(header_data) != 12:
+        header_data = stream.read(HEADER_LENGTH)
+        if len(header_data) != HEADER_LENGTH:
             raise ValueError("Corrupted header for MFNT font file")
         magic,height,baseline,max_width,monospaced,index_len = \
             struct.unpack("<4sBBBBL",header_data)
@@ -68,7 +69,7 @@ class MicroFont:
         if self.index != None:
             index = self.index
         else:
-            self.stream.seek(0)
+            self.stream.seek(HEADER_LENGTH)
             index = self.stream.read(self.index_len)
             if self.cache_index: self.index = index
 
@@ -78,7 +79,7 @@ class MicroFont:
         doff = self.bs(memoryview(index), ord(ch)) << 3
 
         # Access the char data inside the file and return it.
-        self.stream.seek(12+self.index_len+doff) # 12 is header len.
+        self.stream.seek(HEADER_LENGTH+self.index_len+doff)
         width = self.read_int_16(self.stream.read(2))
         char_data_len = (width + 7)//8 * self.height
         char_data = self.stream.read(char_data_len)
